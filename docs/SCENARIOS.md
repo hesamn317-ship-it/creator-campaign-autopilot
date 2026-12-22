@@ -1,19 +1,32 @@
 # SCENARIOS.md
 
-Each of the three scenarios, and each router branch inside it, is documented with the same five headings. "Owner" is the person responsible for the scenario. Times are IST.
+This file documents all three scenarios and every router branch inside them. Each section uses the same five headings: Trigger, What it does, Inputs and outputs, Owner, and How to switch it off. All times are IST.
 
-Switching anything off always means the same two steps: toggle the scenario OFF in Make, and set `dry_run` to `TRUE` in the `Campaign` tab. Alerts to the owner (missed deadline, reply, milestone, behind target, errors, weekly report) are not creator messages, so `dry_run` does not suppress them; toggling the scenario OFF does.
+To stop any scenario completely, do both steps: toggle the scenario OFF in Make and set `dry_run` to `TRUE` in the `Campaign` tab. Owner alerts (missed deadline, reply, milestone, behind target, errors, and weekly report) are internal notifications, so `dry_run` does not block them. Turning the scenario OFF stops them.
 
 Terms used below:
-- **Active creator**: status `accepted` or `onboarded` (accepted the campaign, has not posted).
-- **days_left**: days from today to the creator's `deadline`, rounded up.
-- **Posts live**: creators whose status is `posted`, `in_review`, `changes_requested` or `approved`.
+* **Active creator:** Status `accepted` or `onboarded` (accepted the campaign, has not posted yet).
+* **days_left:** Days from today to the creator's `deadline`, rounded up.
+* **Posts live:** Creators with status `posted`, `in_review`, `changes_requested`, or `approved`.
+
+## Overview
+
+| Scenario | Branch | Trigger | Purpose |
+|---|---|---|---|
+| 1. Engagement | (a) Reminder sender | Daily (or on demand) | Sends 5 day and 2 day deadline reminders |
+| 1. Engagement | (b) Reply and missed deadline alerts | Daily (or on demand) | Flags overdue creators and new replies |
+| 1. Engagement | (c) Weekly report | Weekly on `Campaign.report_day` | Emails summary metrics to the campaign owner |
+| 2. Ad Pipeline | Single linear flow | Daily or on demand | Detects new posts, scores them with AI, drafts feedback |
+| 3. Approval and Reporting | (a1) Send approved feedback | `run_mode`: `all` or `approval` | Sends human approved feedback drafts |
+| 3. Approval and Reporting | (a2) Track the fix | `run_mode`: `all` or `approval` | Re scores revised posts and closes the loop |
+| 3. Approval and Reporting | (b) Dashboard summary | `run_mode`: `all` or `dashboard` | Writes snapshot row to `Dashboard` tab |
+| 3. Approval and Reporting | (c) Milestone and behind target alerts | `run_mode`: `all` or `alerts` | Alerts owner on posting milestones and target gaps |
 
 ---
 
 ## Scenario 1: ENGAGEMENT
 
-Scenario trigger: scheduled. It is on-demand right now to save credits; set it to daily at 09:00 for normal use. It reads the `Campaign` row first, then splits into a daily route (branches a and b) and a weekly route (branch c).
+Trigger: Scheduled daily at 09:00 IST (also supports on demand runs). Reads the `Campaign` row first, then splits into a daily route (branches a and b) and a weekly route (branch c).
 
 ### Branch (a): Reminder sender
 
@@ -21,104 +34,120 @@ Scenario trigger: scheduled. It is on-demand right now to save credits; set it t
 Every run of Scenario 1, for each active creator row.
 
 #### What it does
-Sends reminder 1 when `days_left` is 0 to 5 and `reminder_count` is 0. Sends reminder 2 when `days_left` is 0 to 2, `reminder_count` is 1 and `last_reminder_at` is not today, so a creator never gets two reminders on one day. It checks the Data Store key `creator|reminder_n` first and skips if it exists. It fills the placeholders in the `Templates` wording (`reminder_1`, `reminder_2`). In live mode it emails the creator, logs the send, writes the Data Store key, then updates `last_reminder_at` and `reminder_count`. In dry-run mode it only logs "DRY_RUN: would send ..." and changes nothing.
+* Sends reminder 1 when `days_left` is 0 to 5 and `reminder_count` is 0.
+* Sends reminder 2 when `days_left` is 0 to 2, `reminder_count` is 1, and `last_reminder_at` is not today, so a creator never gets two reminders on one day.
+* Checks the Data Store key `creator|reminder_n` first and skips if it already exists.
+* Fills placeholders from the `Templates` tab (`reminder_1`, `reminder_2`).
+* **Live mode:** Emails the creator, logs the send, writes the Data Store key, then updates `last_reminder_at` and `reminder_count`.
+* **Dry run mode:** Logs `DRY_RUN: would send ...` and makes no changes.
 
 #### Inputs and outputs
-Inputs: `Creators` (status, deadline, email, reminder_count, last_reminder_at), `Campaign` (brand, hashtags, disclosure, dry_run), `Templates`, Data Store.
-Outputs: Gmail message to the creator's address, `Message_Log` row, `Creators` columns `last_reminder_at` and `reminder_count`, a Data Store key. Failures go to `Error_Log`.
+* **Inputs:** `Creators` (status, deadline, email, reminder_count, last_reminder_at), `Campaign` (brand, hashtags, disclosure, dry_run), `Templates`, Data Store.
+* **Outputs:** Gmail message to the creator, `Message_Log` row, `Creators` columns `last_reminder_at` and `reminder_count`, Data Store key. Failures log to `Error_Log`.
 
 #### Owner
-Hossein (project owner).
+Campaign Owner.
 
-#### How to switch it off (toggle the scenario OFF and set dry_run to true)
-Toggle Scenario 1 OFF, set `Campaign.dry_run` to `TRUE`.
+#### How to switch it off
+Toggle Scenario 1 OFF and set `Campaign.dry_run` to `TRUE`.
 
-### Branch (b): Reply and missed-deadline alerts
+### Branch (b): Reply and missed deadline alerts
 
-This branch has two routes that run side by side.
+Two routes run side by side inside this branch.
 
 #### Trigger
-Every run of Scenario 1. Route b1 fires for active creators whose `days_left` is below 0. Route b2 fires for any creator whose `reply_received` cell is not empty (the reply is simulated by typing a reply id into that cell).
+Every run of Scenario 1. Route b1 fires for active creators where `days_left` is below 0. Route b2 fires for any creator whose `reply_received` cell is not empty.
 
 #### What it does
-Route b1 emails me a missed-deadline alert once per creator (Data Store key `creator|missed`). In live mode it also sends the `deadline_missed` template to the creator, sets the creator's status to `missed_deadline` and logs the message. In dry-run mode it logs what it would send and leaves the status alone.
-Route b2 emails me once per distinct reply (Data Store key `creator|reply|reply id`). Typing a new reply id alerts again, repeating the same id does not.
+* **Route b1 (missed deadline):** Emails the campaign owner once per creator (Data Store key `creator|missed`). In live mode, it also sends the `deadline_missed` template to the creator, sets status to `missed_deadline`, and logs the message. In dry run mode, it logs what it would send and leaves the status unchanged.
+* **Route b2 (reply alert):** Emails the campaign owner once per distinct reply ID (Data Store key `creator|reply|reply id`). A new reply ID alerts again; a repeated ID is skipped.
 
 #### Inputs and outputs
-Inputs: `Creators` (status, deadline, reply_received, email), `Templates`, `Campaign.dry_run`, Data Store.
-Outputs: alert emails to me, creator email (live only), `Creators.status`, `Message_Log` row, Data Store keys.
+* **Inputs:** `Creators` (status, deadline, reply_received, email), `Templates`, `Campaign.dry_run`, Data Store.
+* **Outputs:** Alert emails to the campaign owner, creator email (live mode only), `Creators.status`, `Message_Log` row, Data Store keys.
 
 #### Owner
-Hossein (project owner).
+Campaign Owner.
 
-#### How to switch it off (toggle the scenario OFF and set dry_run to true)
-Toggle Scenario 1 OFF, set `Campaign.dry_run` to `TRUE`.
+#### How to switch it off
+Toggle Scenario 1 OFF and set `Campaign.dry_run` to `TRUE`.
 
 ### Branch (c): Weekly report
 
 #### Trigger
-Every run of Scenario 1, but only when today's weekday equals `Campaign.report_day` (default Monday). On any other day the branch stops at its filter and costs nothing.
+Every run of Scenario 1, only when today's weekday matches `Campaign.report_day` (default Monday). On all other days the branch stops at its filter.
 
 #### What it does
-Reads all creators and the two log tabs, counts messages logged, failures logged, replies, creators by status, response rate (creators past `invited`), on track versus at risk or overdue, and posts live against the weekly target. Emails a short HTML summary to me.
+Reads all creators and both log tabs, then counts logged messages, logged failures, replies, creators by status, response rate (creators past `invited`), on track versus at risk or overdue, and posts live against the weekly target. Emails a short HTML summary to the campaign owner.
 
 #### Inputs and outputs
-Inputs: `Creators`, `Message_Log`, `Error_Log`, `Campaign`.
-Outputs: one email to me. If a log tab cannot be read, the error is logged and the report is skipped for that run.
+* **Inputs:** `Creators`, `Message_Log`, `Error_Log`, `Campaign`.
+* **Outputs:** One summary email to the campaign owner. If a log tab fails to load, the error is logged and the report is skipped for that run.
 
 #### Owner
-Hossein (project owner).
+Campaign Owner.
 
-#### How to switch it off (toggle the scenario OFF and set dry_run to true)
-Toggle Scenario 1 OFF, set `Campaign.dry_run` to `TRUE`. To silence only the weekly report, set `report_day` to a value that never matches, such as `Never`.
+#### How to switch it off
+Toggle Scenario 1 OFF and set `Campaign.dry_run` to `TRUE`. To disable only the weekly report without stopping Scenario 1, set `report_day` to a value that never matches, such as `Never`.
 
 ---
 
 ## Scenario 2: AD PIPELINE
 
-Scenario trigger: scheduled or run on demand. It is a single linear flow with no router. It reads the 3 oldest unprocessed rows of `Posts_Feed`, so schedule it daily or run it manually. At 3 credits per idle run, a 15 minute schedule would use about 288 credits a day.
+Trigger: Scheduled daily or run on demand. Single linear flow with no router. Reads the 3 oldest unprocessed rows of `Posts_Feed` per run. (Avoid frequent empty polling on `Posts_Feed`; use webhook ingestion when connected to live scraping.)
 
 ### Whole flow: detect, score, draft
 
 #### Trigger
-Each run, for rows in `Posts_Feed` whose `processed` column is not `DONE`.
+Each run, for rows in `Posts_Feed` where `processed` is not `DONE`.
 
 #### What it does
-Skips rows with an empty caption. Checks the Data Store key `post|post_id` so a post is never scored twice. Looks up the creator. Skips creators whose status is `changes_requested`, because Scenario 3 re-scores those. Sends the caption and the campaign brief to the AI model, which must return strict JSON: score 0 to 100, brand mention, hashtags, disclosure and tone checks, issues and a suggestion. The scenario validates the score, and caps it at 70 if the required disclosure is missing from the caption. It then writes `post_url`, `ad_score`, `issues`, a draft feedback message built from the `feedback` template and `feedback_status = pending approval` onto the creator, sets the status to `in_review`, logs the draft, writes the Data Store key and marks the feed row `DONE`. If the AI call fails or returns an invalid score, the creator is flagged `scoring failed - manual review`, I am alerted and the feed row stays unprocessed so the next run retries it. It never sends feedback.
+* Skips rows with an empty caption.
+* Checks the Data Store key `post|post_id` so no post is scored twice.
+* Looks up the creator and skips any creator with status `changes_requested` (Scenario 3 handles re scoring for those).
+* Sends the caption and campaign brief to the AI model, which returns strict JSON: score (0 to 100), brand mention, hashtags, disclosure and tone checks, issues, and a suggestion.
+* Validates the score and caps it at 70 if the required disclosure is missing from the caption.
+* Writes `post_url`, `ad_score`, `issues`, a draft message from the `feedback` template, and `feedback_status = pending approval` to the creator row.
+* Sets creator status to `in_review`, logs the draft, writes the Data Store key, and marks the feed row `DONE`.
+* **On AI failure or invalid score:** Flags `feedback_status` as `scoring failed - manual review`, alerts the campaign owner, and leaves the feed row unprocessed so the next run retries it.
+* Never sends feedback to creators.
 
 #### Inputs and outputs
-Inputs: `Posts_Feed`, `Creators`, `Campaign` (brief, hashtags, disclosure), `Templates`, Data Store, AI provider connection.
-Outputs: updated `Creators` row, `Message_Log` row, Data Store key, `Posts_Feed.processed`. Failures go to `Error_Log` and an alert email.
+* **Inputs:** `Posts_Feed`, `Creators`, `Campaign` (brief, hashtags, disclosure), `Templates`, Data Store, AI provider connection.
+* **Outputs:** Updated `Creators` row, `Message_Log` row, Data Store key, `Posts_Feed.processed`. Failures write to `Error_Log` and send an owner alert email.
 
 #### Owner
-Hossein (project owner).
+Campaign Owner.
 
-#### How to switch it off (toggle the scenario OFF and set dry_run to true)
-Toggle Scenario 2 OFF, set `Campaign.dry_run` to `TRUE`. This scenario never emails creators, so `dry_run` does not change its behavior; toggling it OFF is what stops it.
+#### How to switch it off
+Toggle Scenario 2 OFF and set `Campaign.dry_run` to `TRUE`. This scenario never emails creators, so `dry_run` does not stop it; toggling the scenario OFF does.
 
 ---
 
 ## Scenario 3: APPROVAL AND REPORTING
 
-Scenario trigger: manual. Only 2 scenarios can be active on the Free plan, so this one stays inactive and is started with "Run once". `Campaign.run_mode` chooses what a run does: `all`, `approval`, `dashboard` or `alerts`.
+Trigger: On demand or scheduled. `Campaign.run_mode` controls which branches execute: `all`, `approval`, `dashboard`, or `alerts`.
 
 ### Branch (a1): Send approved feedback
 
 #### Trigger
-A run with `run_mode` of `all` or `approval`, for creators with status `in_review` and `feedback_status = approved` (I set that cell by hand after reading the draft).
+A run with `run_mode` set to `all` or `approval`, for creators with status `in_review` and `feedback_status = approved` (updated manually after reviewing the draft).
 
 #### What it does
-Checks the Data Store key for this creator, score and post so feedback is sent once. Builds the subject from the `feedback` template. In live mode it emails the `draft_feedback` text to the creator, sets `feedback_status` to `sent`, sets the status to `approved` if the score is at least `Campaign.pass_score` (85) or `changes_requested` otherwise, logs it and writes the Data Store key. In dry-run mode it only logs "DRY_RUN: would send ..." and changes nothing.
+* Checks the Data Store key for the creator, score, and post so feedback is only sent once.
+* Builds the email subject from the `feedback` template.
+* **Live mode:** Emails `draft_feedback` to the creator, sets `feedback_status` to `sent`, updates status to `approved` if the score meets `Campaign.pass_score` (85) or `changes_requested` otherwise, logs the send, and writes the Data Store key.
+* **Dry run mode:** Logs `DRY_RUN: would send ...` and makes no changes.
 
 #### Inputs and outputs
-Inputs: `Creators`, `Templates`, `Campaign` (dry_run, pass_score), Data Store.
-Outputs: creator email (live only), `Creators` status and `feedback_status`, `Message_Log` row, Data Store key.
+* **Inputs:** `Creators`, `Templates`, `Campaign` (dry_run, pass_score), Data Store.
+* **Outputs:** Creator email (live mode only), `Creators` status and `feedback_status`, `Message_Log` row, Data Store key.
 
 #### Owner
-Hossein (project owner).
+Campaign Owner.
 
-#### How to switch it off (toggle the scenario OFF and set dry_run to true)
-Leave Scenario 3 OFF (its normal state) and set `Campaign.dry_run` to `TRUE`.
+#### How to switch it off
+Toggle Scenario 3 OFF and set `Campaign.dry_run` to `TRUE`.
 
 ### Branch (a2): Track the fix
 
@@ -126,52 +155,57 @@ Leave Scenario 3 OFF (its normal state) and set `Campaign.dry_run` to `TRUE`.
 The same run as (a1), for creators with status `changes_requested` and `feedback_status = sent`.
 
 #### What it does
-Looks in `Posts_Feed` for a new unprocessed post by that creator. If there is one with a caption that has not been scored, it re-scores it with the same AI prompt and guard as Scenario 2, writes the new post link, score, issues and a fresh draft, and closes the loop: status `approved` and `feedback_status = approved` when the score reaches `pass_score`, otherwise status stays `changes_requested` and `feedback_status` becomes `pending approval` for another round of my approval. It logs a `fix_check` line, writes the Data Store key and marks the feed row `DONE`. It does not send anything.
+* Looks in `Posts_Feed` for a new unprocessed post from that creator.
+* If a post with an unscored caption is found, re scores it using the same AI prompt and 70 point disclosure cap as Scenario 2.
+* Writes the new post URL, score, issues, and a fresh draft to the creator row.
+* If the score reaches `pass_score`, sets status to `approved` and `feedback_status` to `approved`. Otherwise keeps status as `changes_requested` and sets `feedback_status` to `pending approval` for another manual review.
+* Logs a `fix_check` entry, writes the Data Store key, and marks the feed row `DONE`. Does not send emails.
 
 #### Inputs and outputs
-Inputs: `Creators`, `Posts_Feed`, `Campaign`, `Templates`, Data Store, AI provider connection.
-Outputs: updated `Creators` row, `Message_Log` row, Data Store key, `Posts_Feed.processed`.
+* **Inputs:** `Creators`, `Posts_Feed`, `Campaign`, `Templates`, Data Store, AI provider connection.
+* **Outputs:** Updated `Creators` row, `Message_Log` row, Data Store key, `Posts_Feed.processed`.
 
 #### Owner
-Hossein (project owner).
+Campaign Owner.
 
-#### How to switch it off (toggle the scenario OFF and set dry_run to true)
-Leave Scenario 3 OFF and set `Campaign.dry_run` to `TRUE`. This branch does not send messages, so only the scenario toggle stops it.
+#### How to switch it off
+Toggle Scenario 3 OFF and set `Campaign.dry_run` to `TRUE`. Because this branch does not send emails, only toggling the scenario OFF stops it.
 
 ### Branch (b): Dashboard summary
 
 #### Trigger
-A run with `run_mode` of `all` or `dashboard`.
+A run with `run_mode` set to `all` or `dashboard`.
 
 #### What it does
-Reads all creators and writes one snapshot row (row 2) to the `Dashboard` tab: time, creators by status, posts live, weekly target, percent posted, overdue count, dry_run state and posted count. The average ad score is a Sheet formula in the same tab, so it is always current. The tab is ready to connect to Looker Studio.
+Reads all creators and writes one snapshot row (row 2) to the `Dashboard` tab: timestamp, creators by status, posts live, weekly target, percent posted, overdue count, `dry_run` state, and posted count. Average ad score is calculated by a Sheet formula in the same tab. Ready to connect to Looker Studio.
 
 #### Inputs and outputs
-Inputs: `Creators`, `Campaign`.
-Outputs: `Dashboard` row 2.
+* **Inputs:** `Creators`, `Campaign`.
+* **Outputs:** `Dashboard` row 2.
 
 #### Owner
-Hossein (project owner).
+Campaign Owner.
 
-#### How to switch it off (toggle the scenario OFF and set dry_run to true)
-Leave Scenario 3 OFF and set `Campaign.dry_run` to `TRUE`. The dashboard only writes to the Sheet, so only the scenario toggle stops it.
+#### How to switch it off
+Toggle Scenario 3 OFF and set `Campaign.dry_run` to `TRUE`. This branch only writes to the Sheet, so only toggling the scenario OFF stops it.
 
-### Branch (c): Milestone and behind-target alerts
+### Branch (c): Milestone and behind target alerts
 
-This branch has two routes.
+Two routes run inside this branch.
 
 #### Trigger
-A run with `run_mode` of `all` or `alerts`.
+A run with `run_mode` set to `all` or `alerts`.
 
 #### What it does
-Route c1 works out the percent of creators who have posted and rounds it down to 25, 50, 75 or 100. It emails me once per milestone (Data Store key `milestone|N`). Route c2 emails me when posts live are below `Campaign.weekly_target`, at most once per day (Data Store key `behind|date`).
+* **Route c1 (milestones):** Calculates the percentage of creators who have posted and rounds down to 25, 50, 75, or 100. Emails the campaign owner once per milestone (Data Store key `milestone|N`).
+* **Route c2 (behind target):** Emails the campaign owner when posts live fall below `Campaign.weekly_target`, at most once per day (Data Store key `behind|date`).
 
 #### Inputs and outputs
-Inputs: `Creators`, `Campaign` (weekly_target, deadline), Data Store.
-Outputs: alert emails to me, Data Store keys.
+* **Inputs:** `Creators`, `Campaign` (weekly_target, deadline), Data Store.
+* **Outputs:** Alert emails to the campaign owner, Data Store keys.
 
 #### Owner
-Hossein (project owner).
+Campaign Owner.
 
-#### How to switch it off (toggle the scenario OFF and set dry_run to true)
-Leave Scenario 3 OFF and set `Campaign.dry_run` to `TRUE`. These are owner alerts, so `dry_run` does not silence them; the scenario toggle does.
+#### How to switch it off
+Toggle Scenario 3 OFF and set `Campaign.dry_run` to `TRUE`. These are internal owner alerts, so `dry_run` does not block them; toggling the scenario OFF does.
