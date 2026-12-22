@@ -1,0 +1,1193 @@
+{
+  "name": "Creator Campaign - Engagement & Reminders",
+  "flow": [
+    {
+      "id": 1,
+      "module": "google-sheets:filterRows",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+      },
+      "mapper": {
+        "dateTimeRenderOption": "FORMATTED_STRING",
+        "from": "drive",
+        "includesHeaders": true,
+        "sheetId": "Campaign",
+        "sortOrder": "asc",
+        "spreadsheetId": "<SPREADSHEET_ID>",
+        "tableFirstRow": "A1:CZ1",
+        "valueRenderOption": "FORMATTED_VALUE",
+        "limit": 1
+      }
+    },
+    {
+      "id": 2,
+      "module": "builtin:BasicRouter",
+      "version": 1,
+      "mapper": null,
+      "metadata": {},
+      "routes": [
+        {
+          "flow": [
+            {
+              "id": 10,
+              "module": "google-sheets:filterRows",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+              },
+              "mapper": {
+                "dateTimeRenderOption": "FORMATTED_STRING",
+                "from": "drive",
+                "includesHeaders": true,
+                "sheetId": "Creators",
+                "sortOrder": "asc",
+                "spreadsheetId": "<SPREADSHEET_ID>",
+                "tableFirstRow": "A1:CZ1",
+                "valueRenderOption": "FORMATTED_VALUE"
+              },
+              "onerror": [
+                {
+                  "id": 101,
+                  "module": "google-sheets:addRow",
+                  "version": 2,
+                  "parameters": {
+                    "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                  },
+                  "mapper": {
+                    "from": "drive",
+                    "includesHeaders": true,
+                    "insertUnformatted": false,
+                    "mode": "select",
+                    "sheetId": "Error_Log",
+                    "spreadsheetId": "<SPREADSHEET_ID>",
+                    "useColumnHeaders": false,
+                    "valueInputOption": "USER_ENTERED",
+                    "values": {
+                      "0": "Engagement",
+                      "1": "10 Read Creators",
+                      "2": "{{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}",
+                      "3": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                      "4": "Logged, owner alerted, run ended"
+                    }
+                  }
+                },
+                {
+                  "id": 102,
+                  "module": "google-email:sendAnEmail",
+                  "version": 4,
+                  "parameters": {
+                    "__IMTCONN__": "<GMAIL_CONNECTION>"
+                  },
+                  "mapper": {
+                    "bodyType": "rawHtml",
+                    "content": "<p>{{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}</p>",
+                    "subject": "[Creator Autopilot] Error in Engagement: 10 Read Creators",
+                    "to": [
+                      "owner@example.com"
+                    ]
+                  }
+                },
+                {
+                  "id": 103,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {}
+                }
+              ]
+            },
+            {
+              "id": 13,
+              "module": "builtin:BasicRouter",
+              "version": 1,
+              "mapper": null,
+              "metadata": {},
+              "routes": [
+                {
+                  "flow": [
+                    {
+                      "id": 20,
+                      "module": "datastore:ExistRecord",
+                      "version": 1,
+                      "parameters": {
+                        "datastore": "<DATA_STORE_ID>"
+                      },
+                      "mapper": {
+                        "key": "{{10.`0`}}|{{if(ifempty(10.`10`; 0) = 0; \"reminder_1\"; \"reminder_2\")}}"
+                      },
+                      "filter": {
+                        "name": "A: reminder due (5 days / 2 days, at most one per day)",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{10.`5`}}",
+                              "o": "text:equal",
+                              "b": "accepted"
+                            },
+                            {
+                              "a": "{{ceil((formatDate(parseDate(10.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400)}}",
+                              "o": "number:greaterorequal",
+                              "b": "0"
+                            },
+                            {
+                              "a": "{{ceil((formatDate(parseDate(10.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400)}}",
+                              "o": "number:lessorequal",
+                              "b": "5"
+                            },
+                            {
+                              "a": "{{ifempty(10.`10`; 0)}}",
+                              "o": "number:equal",
+                              "b": "0"
+                            }
+                          ],
+                          [
+                            {
+                              "a": "{{10.`5`}}",
+                              "o": "text:equal",
+                              "b": "onboarded"
+                            },
+                            {
+                              "a": "{{ceil((formatDate(parseDate(10.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400)}}",
+                              "o": "number:greaterorequal",
+                              "b": "0"
+                            },
+                            {
+                              "a": "{{ceil((formatDate(parseDate(10.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400)}}",
+                              "o": "number:lessorequal",
+                              "b": "5"
+                            },
+                            {
+                              "a": "{{ifempty(10.`10`; 0)}}",
+                              "o": "number:equal",
+                              "b": "0"
+                            }
+                          ],
+                          [
+                            {
+                              "a": "{{10.`5`}}",
+                              "o": "text:equal",
+                              "b": "accepted"
+                            },
+                            {
+                              "a": "{{ceil((formatDate(parseDate(10.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400)}}",
+                              "o": "number:greaterorequal",
+                              "b": "0"
+                            },
+                            {
+                              "a": "{{ceil((formatDate(parseDate(10.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400)}}",
+                              "o": "number:lessorequal",
+                              "b": "2"
+                            },
+                            {
+                              "a": "{{ifempty(10.`10`; 0)}}",
+                              "o": "number:equal",
+                              "b": "1"
+                            },
+                            {
+                              "a": "{{10.`9`}}",
+                              "o": "text:notequal",
+                              "b": "{{formatDate(now; \"YYYY-MM-DD\")}}"
+                            }
+                          ],
+                          [
+                            {
+                              "a": "{{10.`5`}}",
+                              "o": "text:equal",
+                              "b": "onboarded"
+                            },
+                            {
+                              "a": "{{ceil((formatDate(parseDate(10.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400)}}",
+                              "o": "number:greaterorequal",
+                              "b": "0"
+                            },
+                            {
+                              "a": "{{ceil((formatDate(parseDate(10.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400)}}",
+                              "o": "number:lessorequal",
+                              "b": "2"
+                            },
+                            {
+                              "a": "{{ifempty(10.`10`; 0)}}",
+                              "o": "number:equal",
+                              "b": "1"
+                            },
+                            {
+                              "a": "{{10.`9`}}",
+                              "o": "text:notequal",
+                              "b": "{{formatDate(now; \"YYYY-MM-DD\")}}"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 21,
+                      "module": "google-sheets:filterRows",
+                      "version": 2,
+                      "parameters": {
+                        "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                      },
+                      "mapper": {
+                        "dateTimeRenderOption": "FORMATTED_STRING",
+                        "from": "drive",
+                        "includesHeaders": true,
+                        "sheetId": "Templates",
+                        "sortOrder": "asc",
+                        "spreadsheetId": "<SPREADSHEET_ID>",
+                        "tableFirstRow": "A1:CZ1",
+                        "valueRenderOption": "FORMATTED_VALUE",
+                        "limit": 1,
+                        "filter": [
+                          [
+                            {
+                              "a": "A",
+                              "o": "text:equal",
+                              "b": "{{if(ifempty(10.`10`; 0) = 0; \"reminder_1\"; \"reminder_2\")}}"
+                            }
+                          ]
+                        ]
+                      },
+                      "filter": {
+                        "name": "Not already sent",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{20.exist}}",
+                              "o": "boolean:equal",
+                              "b": "false"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 22,
+                      "module": "util:SetVariables",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "scope": "roundtrip",
+                        "variables": [
+                          {
+                            "name": "tkey",
+                            "value": "{{if(ifempty(10.`10`; 0) = 0; \"reminder_1\"; \"reminder_2\")}}"
+                          },
+                          {
+                            "name": "subject",
+                            "value": "{{replace(replace(replace(replace(replace(replace(replace(21.`1`; \"[name]\"; 10.`1`); \"[handle]\"; 10.`2`); \"[platform]\"; 10.`3`); \"[brand]\"; 1.`0`); \"[deadline]\"; 10.`8`); \"[required_hashtags]\"; 1.`2`); \"[required_disclosure]\"; 1.`3`)}}"
+                          },
+                          {
+                            "name": "body",
+                            "value": "{{replace(replace(replace(replace(replace(replace(replace(21.`2`; \"[name]\"; 10.`1`); \"[handle]\"; 10.`2`); \"[platform]\"; 10.`3`); \"[brand]\"; 1.`0`); \"[deadline]\"; 10.`8`); \"[required_hashtags]\"; 1.`2`); \"[required_disclosure]\"; 1.`3`)}}"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": 23,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "mapper": null,
+                      "metadata": {},
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 24,
+                              "module": "google-email:sendAnEmail",
+                              "version": 4,
+                              "parameters": {
+                                "__IMTCONN__": "<GMAIL_CONNECTION>"
+                              },
+                              "mapper": {
+                                "bodyType": "rawHtml",
+                                "content": "<p>{{22.body}}</p>",
+                                "subject": "{{22.subject}}",
+                                "to": [
+                                  "{{10.`4`}}"
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 241,
+                                  "module": "google-sheets:addRow",
+                                  "version": 2,
+                                  "parameters": {
+                                    "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                                  },
+                                  "mapper": {
+                                    "from": "drive",
+                                    "includesHeaders": true,
+                                    "insertUnformatted": false,
+                                    "mode": "select",
+                                    "sheetId": "Error_Log",
+                                    "spreadsheetId": "<SPREADSHEET_ID>",
+                                    "useColumnHeaders": false,
+                                    "valueInputOption": "USER_ENTERED",
+                                    "values": {
+                                      "0": "Engagement",
+                                      "1": "24 Send reminder email ({{10.`0`}}, to {{10.`4`}})",
+                                      "2": "{{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}",
+                                      "3": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                                      "4": "Logged, owner alerted, this creator skipped, no state written so it retries next run"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 242,
+                                  "module": "google-email:sendAnEmail",
+                                  "version": 4,
+                                  "parameters": {
+                                    "__IMTCONN__": "<GMAIL_CONNECTION>"
+                                  },
+                                  "mapper": {
+                                    "bodyType": "rawHtml",
+                                    "content": "<p>Creator {{10.`0`}} (to {{10.`4`}}): {{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}</p>",
+                                    "subject": "[Creator Autopilot] Error in Engagement: 24 Send reminder email ({{10.`0`}}, to {{10.`4`}})",
+                                    "to": [
+                                      "owner@example.com"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "id": 243,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {}
+                                }
+                              ],
+                              "filter": {
+                                "name": "Live mode (dry_run is not TRUE)",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{upper(1.`6`)}}",
+                                      "o": "text:notequal",
+                                      "b": "TRUE"
+                                    }
+                                  ]
+                                ]
+                              }
+                            },
+                            {
+                              "id": 25,
+                              "module": "google-sheets:addRow",
+                              "version": 2,
+                              "parameters": {
+                                "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                              },
+                              "mapper": {
+                                "from": "drive",
+                                "includesHeaders": true,
+                                "insertUnformatted": false,
+                                "mode": "select",
+                                "sheetId": "Message_Log",
+                                "spreadsheetId": "<SPREADSHEET_ID>",
+                                "useColumnHeaders": false,
+                                "valueInputOption": "USER_ENTERED",
+                                "values": {
+                                  "0": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                                  "1": "{{10.`0`}} ({{10.`1`}})",
+                                  "2": "{{22.tkey}}",
+                                  "3": "SENT to {{10.`4`}}: {{22.subject}}"
+                                }
+                              }
+                            },
+                            {
+                              "id": 27,
+                              "module": "datastore:AddRecord",
+                              "version": 1,
+                              "parameters": {
+                                "datastore": "<DATA_STORE_ID>"
+                              },
+                              "mapper": {
+                                "key": "{{10.`0`}}|{{22.tkey}}",
+                                "overwrite": true,
+                                "data": {
+                                  "creator_id": "{{10.`0`}}",
+                                  "record_type": "reminder_dedup",
+                                  "reminder_count": "{{parseNumber(ifempty(10.`10`; 0)) + 1}}",
+                                  "updated_at": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                                  "key": "{{10.`0`}}|{{22.tkey}}"
+                                }
+                              }
+                            },
+                            {
+                              "id": 26,
+                              "module": "google-sheets:updateRow",
+                              "version": 2,
+                              "parameters": {
+                                "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                              },
+                              "mapper": {
+                                "from": "drive",
+                                "includesHeaders": true,
+                                "mode": "select",
+                                "rowNumber": "{{10.__ROW_NUMBER__}}",
+                                "sheetId": "Creators",
+                                "spreadsheetId": "<SPREADSHEET_ID>",
+                                "useColumnHeaders": false,
+                                "valueInputOption": "USER_ENTERED",
+                                "values": {
+                                  "9": "{{formatDate(now; \"YYYY-MM-DD\")}}",
+                                  "10": "{{parseNumber(ifempty(10.`10`; 0)) + 1}}"
+                                }
+                              },
+                              "onerror": [
+                                {
+                                  "id": 261,
+                                  "module": "google-sheets:addRow",
+                                  "version": 2,
+                                  "parameters": {
+                                    "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                                  },
+                                  "mapper": {
+                                    "from": "drive",
+                                    "includesHeaders": true,
+                                    "insertUnformatted": false,
+                                    "mode": "select",
+                                    "sheetId": "Error_Log",
+                                    "spreadsheetId": "<SPREADSHEET_ID>",
+                                    "useColumnHeaders": false,
+                                    "valueInputOption": "USER_ENTERED",
+                                    "values": {
+                                      "0": "Engagement",
+                                      "1": "26 Update reminder_count ({{10.`0`}})",
+                                      "2": "{{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}",
+                                      "3": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                                      "4": "Logged and owner alerted, dedup record already written so a duplicate send is blocked"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 262,
+                                  "module": "google-email:sendAnEmail",
+                                  "version": 4,
+                                  "parameters": {
+                                    "__IMTCONN__": "<GMAIL_CONNECTION>"
+                                  },
+                                  "mapper": {
+                                    "bodyType": "rawHtml",
+                                    "content": "<p>Creator {{10.`0`}}: {{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}</p>",
+                                    "subject": "[Creator Autopilot] Error in Engagement: 26 Update reminder_count ({{10.`0`}})",
+                                    "to": [
+                                      "owner@example.com"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "id": 263,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {}
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 28,
+                              "module": "google-sheets:addRow",
+                              "version": 2,
+                              "parameters": {
+                                "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                              },
+                              "mapper": {
+                                "from": "drive",
+                                "includesHeaders": true,
+                                "insertUnformatted": false,
+                                "mode": "select",
+                                "sheetId": "Message_Log",
+                                "spreadsheetId": "<SPREADSHEET_ID>",
+                                "useColumnHeaders": false,
+                                "valueInputOption": "USER_ENTERED",
+                                "values": {
+                                  "0": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                                  "1": "{{10.`0`}} ({{10.`1`}})",
+                                  "2": "{{22.tkey}}",
+                                  "3": "DRY_RUN: would send to {{10.`4`}}: {{22.subject}}. Not sent, no state changed"
+                                }
+                              },
+                              "filter": {
+                                "name": "Dry run (dry_run is TRUE)",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{upper(1.`6`)}}",
+                                      "o": "text:equal",
+                                      "b": "TRUE"
+                                    }
+                                  ]
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 30,
+                      "module": "datastore:ExistRecord",
+                      "version": 1,
+                      "parameters": {
+                        "datastore": "<DATA_STORE_ID>"
+                      },
+                      "mapper": {
+                        "key": "{{10.`0`}}|missed"
+                      },
+                      "filter": {
+                        "name": "B: deadline missed",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{10.`5`}}",
+                              "o": "text:equal",
+                              "b": "accepted"
+                            },
+                            {
+                              "a": "{{ceil((formatDate(parseDate(10.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400)}}",
+                              "o": "number:less",
+                              "b": "0"
+                            }
+                          ],
+                          [
+                            {
+                              "a": "{{10.`5`}}",
+                              "o": "text:equal",
+                              "b": "onboarded"
+                            },
+                            {
+                              "a": "{{ceil((formatDate(parseDate(10.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400)}}",
+                              "o": "number:less",
+                              "b": "0"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 31,
+                      "module": "google-sheets:filterRows",
+                      "version": 2,
+                      "parameters": {
+                        "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                      },
+                      "mapper": {
+                        "dateTimeRenderOption": "FORMATTED_STRING",
+                        "from": "drive",
+                        "includesHeaders": true,
+                        "sheetId": "Templates",
+                        "sortOrder": "asc",
+                        "spreadsheetId": "<SPREADSHEET_ID>",
+                        "tableFirstRow": "A1:CZ1",
+                        "valueRenderOption": "FORMATTED_VALUE",
+                        "limit": 1,
+                        "filter": [
+                          [
+                            {
+                              "a": "A",
+                              "o": "text:equal",
+                              "b": "deadline_missed"
+                            }
+                          ]
+                        ]
+                      },
+                      "filter": {
+                        "name": "Not already alerted",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{30.exist}}",
+                              "o": "boolean:equal",
+                              "b": "false"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 32,
+                      "module": "util:SetVariables",
+                      "version": 1,
+                      "parameters": {},
+                      "mapper": {
+                        "scope": "roundtrip",
+                        "variables": [
+                          {
+                            "name": "subject",
+                            "value": "{{replace(replace(replace(replace(replace(replace(replace(31.`1`; \"[name]\"; 10.`1`); \"[handle]\"; 10.`2`); \"[platform]\"; 10.`3`); \"[brand]\"; 1.`0`); \"[deadline]\"; 10.`8`); \"[required_hashtags]\"; 1.`2`); \"[required_disclosure]\"; 1.`3`)}}"
+                          },
+                          {
+                            "name": "body",
+                            "value": "{{replace(replace(replace(replace(replace(replace(replace(31.`2`; \"[name]\"; 10.`1`); \"[handle]\"; 10.`2`); \"[platform]\"; 10.`3`); \"[brand]\"; 1.`0`); \"[deadline]\"; 10.`8`); \"[required_hashtags]\"; 1.`2`); \"[required_disclosure]\"; 1.`3`)}}"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": 33,
+                      "module": "google-email:sendAnEmail",
+                      "version": 4,
+                      "parameters": {
+                        "__IMTCONN__": "<GMAIL_CONNECTION>"
+                      },
+                      "mapper": {
+                        "bodyType": "rawHtml",
+                        "content": "<p>{{10.`1`}} ({{10.`2`}}, {{10.`3`}}) missed the deadline {{10.`8`}}. Mode: {{if(upper(1.`6`) = \"TRUE\"; \"DRY RUN, status not changed and creator not contacted\"; \"LIVE, status set to missed_deadline and creator contacted\")}}.</p>",
+                        "subject": "[Creator Autopilot] Missed deadline: {{10.`1`}} ({{10.`0`}})",
+                        "to": [
+                          "owner@example.com"
+                        ]
+                      }
+                    },
+                    {
+                      "id": 34,
+                      "module": "builtin:BasicRouter",
+                      "version": 1,
+                      "mapper": null,
+                      "metadata": {},
+                      "routes": [
+                        {
+                          "flow": [
+                            {
+                              "id": 35,
+                              "module": "google-email:sendAnEmail",
+                              "version": 4,
+                              "parameters": {
+                                "__IMTCONN__": "<GMAIL_CONNECTION>"
+                              },
+                              "mapper": {
+                                "bodyType": "rawHtml",
+                                "content": "<p>{{32.body}}</p>",
+                                "subject": "{{32.subject}}",
+                                "to": [
+                                  "{{10.`4`}}"
+                                ]
+                              },
+                              "onerror": [
+                                {
+                                  "id": 351,
+                                  "module": "google-sheets:addRow",
+                                  "version": 2,
+                                  "parameters": {
+                                    "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                                  },
+                                  "mapper": {
+                                    "from": "drive",
+                                    "includesHeaders": true,
+                                    "insertUnformatted": false,
+                                    "mode": "select",
+                                    "sheetId": "Error_Log",
+                                    "spreadsheetId": "<SPREADSHEET_ID>",
+                                    "useColumnHeaders": false,
+                                    "valueInputOption": "USER_ENTERED",
+                                    "values": {
+                                      "0": "Engagement",
+                                      "1": "35 Send missed deadline email ({{10.`0`}}, to {{10.`4`}})",
+                                      "2": "{{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}",
+                                      "3": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                                      "4": "Logged and owner alerted, status unchanged so it retries next run"
+                                    }
+                                  }
+                                },
+                                {
+                                  "id": 352,
+                                  "module": "google-email:sendAnEmail",
+                                  "version": 4,
+                                  "parameters": {
+                                    "__IMTCONN__": "<GMAIL_CONNECTION>"
+                                  },
+                                  "mapper": {
+                                    "bodyType": "rawHtml",
+                                    "content": "<p>Creator {{10.`0`}}: {{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}</p>",
+                                    "subject": "[Creator Autopilot] Error in Engagement: 35 Send missed deadline email ({{10.`0`}}, to {{10.`4`}})",
+                                    "to": [
+                                      "owner@example.com"
+                                    ]
+                                  }
+                                },
+                                {
+                                  "id": 353,
+                                  "module": "builtin:Ignore",
+                                  "version": 1,
+                                  "parameters": {},
+                                  "mapper": {}
+                                }
+                              ],
+                              "filter": {
+                                "name": "Live mode",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{upper(1.`6`)}}",
+                                      "o": "text:notequal",
+                                      "b": "TRUE"
+                                    }
+                                  ]
+                                ]
+                              }
+                            },
+                            {
+                              "id": 36,
+                              "module": "google-sheets:updateRow",
+                              "version": 2,
+                              "parameters": {
+                                "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                              },
+                              "mapper": {
+                                "from": "drive",
+                                "includesHeaders": true,
+                                "mode": "select",
+                                "rowNumber": "{{10.__ROW_NUMBER__}}",
+                                "sheetId": "Creators",
+                                "spreadsheetId": "<SPREADSHEET_ID>",
+                                "useColumnHeaders": false,
+                                "valueInputOption": "USER_ENTERED",
+                                "values": {
+                                  "5": "missed_deadline"
+                                }
+                              }
+                            },
+                            {
+                              "id": 37,
+                              "module": "google-sheets:addRow",
+                              "version": 2,
+                              "parameters": {
+                                "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                              },
+                              "mapper": {
+                                "from": "drive",
+                                "includesHeaders": true,
+                                "insertUnformatted": false,
+                                "mode": "select",
+                                "sheetId": "Message_Log",
+                                "spreadsheetId": "<SPREADSHEET_ID>",
+                                "useColumnHeaders": false,
+                                "valueInputOption": "USER_ENTERED",
+                                "values": {
+                                  "0": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                                  "1": "{{10.`0`}} ({{10.`1`}})",
+                                  "2": "deadline_missed",
+                                  "3": "SENT to {{10.`4`}}: {{32.subject}}"
+                                }
+                              }
+                            },
+                            {
+                              "id": 38,
+                              "module": "datastore:AddRecord",
+                              "version": 1,
+                              "parameters": {
+                                "datastore": "<DATA_STORE_ID>"
+                              },
+                              "mapper": {
+                                "key": "{{10.`0`}}|missed",
+                                "overwrite": true,
+                                "data": {
+                                  "creator_id": "{{10.`0`}}",
+                                  "record_type": "alert_dedup",
+                                  "status": "missed_deadline",
+                                  "updated_at": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                                  "key": "{{10.`0`}}|missed"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "flow": [
+                            {
+                              "id": 39,
+                              "module": "google-sheets:addRow",
+                              "version": 2,
+                              "parameters": {
+                                "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                              },
+                              "mapper": {
+                                "from": "drive",
+                                "includesHeaders": true,
+                                "insertUnformatted": false,
+                                "mode": "select",
+                                "sheetId": "Message_Log",
+                                "spreadsheetId": "<SPREADSHEET_ID>",
+                                "useColumnHeaders": false,
+                                "valueInputOption": "USER_ENTERED",
+                                "values": {
+                                  "0": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                                  "1": "{{10.`0`}} ({{10.`1`}})",
+                                  "2": "deadline_missed",
+                                  "3": "DRY_RUN: would send to {{10.`4`}}: {{32.subject}}. Not sent, status not changed"
+                                }
+                              },
+                              "filter": {
+                                "name": "Dry run",
+                                "conditions": [
+                                  [
+                                    {
+                                      "a": "{{upper(1.`6`)}}",
+                                      "o": "text:equal",
+                                      "b": "TRUE"
+                                    }
+                                  ]
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "flow": [
+                    {
+                      "id": 40,
+                      "module": "datastore:ExistRecord",
+                      "version": 1,
+                      "parameters": {
+                        "datastore": "<DATA_STORE_ID>"
+                      },
+                      "mapper": {
+                        "key": "{{10.`0`}}|reply|{{10.`16`}}"
+                      },
+                      "filter": {
+                        "name": "C: creator replied",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{length(10.`16`)}}",
+                              "o": "number:greater",
+                              "b": "0"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 41,
+                      "module": "google-email:sendAnEmail",
+                      "version": 4,
+                      "parameters": {
+                        "__IMTCONN__": "<GMAIL_CONNECTION>"
+                      },
+                      "mapper": {
+                        "bodyType": "rawHtml",
+                        "content": "<p>{{10.`1`}} replied (reply id: {{10.`16`}}). Current status: {{10.`5`}}.</p>",
+                        "subject": "[Creator Autopilot] Reply from {{10.`1`}} ({{10.`0`}})",
+                        "to": [
+                          "owner@example.com"
+                        ]
+                      },
+                      "filter": {
+                        "name": "Reply not alerted yet",
+                        "conditions": [
+                          [
+                            {
+                              "a": "{{40.exist}}",
+                              "o": "boolean:equal",
+                              "b": "false"
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "id": 42,
+                      "module": "datastore:AddRecord",
+                      "version": 1,
+                      "parameters": {
+                        "datastore": "<DATA_STORE_ID>"
+                      },
+                      "mapper": {
+                        "key": "{{10.`0`}}|reply|{{10.`16`}}",
+                        "overwrite": true,
+                        "data": {
+                          "creator_id": "{{10.`0`}}",
+                          "record_type": "reply_dedup",
+                          "status": "{{10.`5`}}",
+                          "updated_at": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                          "key": "{{10.`0`}}|reply|{{10.`16`}}"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "flow": [
+            {
+              "id": 50,
+              "module": "google-sheets:filterRows",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+              },
+              "mapper": {
+                "dateTimeRenderOption": "FORMATTED_STRING",
+                "from": "drive",
+                "includesHeaders": true,
+                "sheetId": "Creators",
+                "sortOrder": "asc",
+                "spreadsheetId": "<SPREADSHEET_ID>",
+                "tableFirstRow": "A1:CZ1",
+                "valueRenderOption": "FORMATTED_VALUE"
+              },
+              "filter": {
+                "name": "Weekly report only on the configured weekday (default Monday)",
+                "conditions": [
+                  [
+                    {
+                      "a": "{{formatDate(now; \"dddd\")}}",
+                      "o": "text:equal",
+                      "b": "{{ifempty(1.`9`; \"Monday\")}}"
+                    }
+                  ]
+                ]
+              }
+            },
+            {
+              "id": 51,
+              "module": "util:TextAggregator",
+              "version": 1,
+              "parameters": {
+                "feeder": 50,
+                "rowSeparator": "\n"
+              },
+              "mapper": {
+                "value": "X{{50.`5`}}~{{if(50.`5` = \"accepted\"; if(ceil((formatDate(parseDate(50.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400) <= 2; \"R\"; \"N\"); if(50.`5` = \"onboarded\"; if(ceil((formatDate(parseDate(50.`8`; \"YYYY-MM-DD\"); \"X\") - formatDate(now; \"X\")) / 86400) <= 2; \"R\"; \"N\"); \"N\"))}}~{{if(length(50.`16`) > 0; \"Y\"; \"N\")}};X"
+              }
+            },
+            {
+              "id": 52,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+              },
+              "mapper": {
+                "method": "GET",
+                "url": "/spreadsheets/<SPREADSHEET_ID>/values/Message_Log!A2:D2000"
+              },
+              "onerror": [
+                {
+                  "id": 521,
+                  "module": "google-sheets:addRow",
+                  "version": 2,
+                  "parameters": {
+                    "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                  },
+                  "mapper": {
+                    "from": "drive",
+                    "includesHeaders": true,
+                    "insertUnformatted": false,
+                    "mode": "select",
+                    "sheetId": "Error_Log",
+                    "spreadsheetId": "<SPREADSHEET_ID>",
+                    "useColumnHeaders": false,
+                    "valueInputOption": "USER_ENTERED",
+                    "values": {
+                      "0": "Engagement",
+                      "1": "52 Read Message_Log",
+                      "2": "{{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}",
+                      "3": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                      "4": "Logged, weekly report skipped this run"
+                    }
+                  }
+                },
+                {
+                  "id": 522,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {}
+                }
+              ]
+            },
+            {
+              "id": 53,
+              "module": "google-sheets:makeAPICall",
+              "version": 2,
+              "parameters": {
+                "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+              },
+              "mapper": {
+                "method": "GET",
+                "url": "/spreadsheets/<SPREADSHEET_ID>/values/Error_Log!A2:E2000"
+              },
+              "onerror": [
+                {
+                  "id": 531,
+                  "module": "google-sheets:addRow",
+                  "version": 2,
+                  "parameters": {
+                    "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                  },
+                  "mapper": {
+                    "from": "drive",
+                    "includesHeaders": true,
+                    "insertUnformatted": false,
+                    "mode": "select",
+                    "sheetId": "Error_Log",
+                    "spreadsheetId": "<SPREADSHEET_ID>",
+                    "useColumnHeaders": false,
+                    "valueInputOption": "USER_ENTERED",
+                    "values": {
+                      "0": "Engagement",
+                      "1": "53 Read Error_Log",
+                      "2": "{{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}",
+                      "3": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                      "4": "Logged, weekly report skipped this run"
+                    }
+                  }
+                },
+                {
+                  "id": 532,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {}
+                }
+              ]
+            },
+            {
+              "id": 54,
+              "module": "util:SetVariables",
+              "version": 1,
+              "parameters": {},
+              "mapper": {
+                "scope": "roundtrip",
+                "variables": [
+                  {
+                    "name": "total",
+                    "value": "{{length(split(51.text; \";\")) - 1}}"
+                  },
+                  {
+                    "name": "invited",
+                    "value": "{{length(split(51.text; \"invited~\")) - 1}}"
+                  },
+                  {
+                    "name": "accepted",
+                    "value": "{{length(split(51.text; \"accepted~\")) - 1}}"
+                  },
+                  {
+                    "name": "onboarded",
+                    "value": "{{length(split(51.text; \"onboarded~\")) - 1}}"
+                  },
+                  {
+                    "name": "posted",
+                    "value": "{{length(split(51.text; \"posted~\")) - 1}}"
+                  },
+                  {
+                    "name": "in_review",
+                    "value": "{{length(split(51.text; \"in_review~\")) - 1}}"
+                  },
+                  {
+                    "name": "changes",
+                    "value": "{{length(split(51.text; \"changes_requested~\")) - 1}}"
+                  },
+                  {
+                    "name": "approved",
+                    "value": "{{length(split(51.text; \"approved~\")) - 1}}"
+                  },
+                  {
+                    "name": "missed",
+                    "value": "{{length(split(51.text; \"missed_deadline~\")) - 1}}"
+                  },
+                  {
+                    "name": "at_risk",
+                    "value": "{{length(split(51.text; \"~R~\")) - 1}}"
+                  },
+                  {
+                    "name": "replies",
+                    "value": "{{length(split(51.text; \"~Y;\")) - 1}}"
+                  },
+                  {
+                    "name": "messages",
+                    "value": "{{length(ifempty(52.body.values; emptyarray))}}"
+                  },
+                  {
+                    "name": "failures",
+                    "value": "{{length(ifempty(53.body.values; emptyarray))}}"
+                  }
+                ]
+              }
+            },
+            {
+              "id": 55,
+              "module": "google-email:sendAnEmail",
+              "version": 4,
+              "parameters": {
+                "__IMTCONN__": "<GMAIL_CONNECTION>"
+              },
+              "mapper": {
+                "bodyType": "rawHtml",
+                "content": "<h3>{{1.`0`}} weekly campaign report</h3><p>Mode: {{if(upper(1.`6`) = \"TRUE\"; \"DRY RUN (nothing sent to creators)\"; \"LIVE\")}}</p><ul><li>Messages logged (sent or dry run): {{54.messages}}</li><li>Response rate (creators past invited): {{round((54.total - 54.invited) / 54.total * 100)}}%</li><li>Creator replies on record: {{54.replies}}</li><li>On track: {{54.accepted + 54.onboarded - 54.at_risk}}, at risk or overdue: {{54.at_risk}}</li><li>Posts live: {{54.posted + 54.in_review + 54.changes + 54.approved}} of weekly target {{1.`4`}}</li><li>Failures logged: {{54.failures}}</li></ul><p>By status: invited {{54.invited}}, accepted {{54.accepted}}, onboarded {{54.onboarded}}, posted {{54.posted}}, in review {{54.in_review}}, changes requested {{54.changes}}, approved {{54.approved}}, missed deadline {{54.missed}}.</p>",
+                "subject": "[Creator Autopilot] Weekly report, {{1.`0`}}, {{formatDate(now; \"DD MMM YYYY\")}}",
+                "to": [
+                  "owner@example.com"
+                ]
+              },
+              "onerror": [
+                {
+                  "id": 551,
+                  "module": "google-sheets:addRow",
+                  "version": 2,
+                  "parameters": {
+                    "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+                  },
+                  "mapper": {
+                    "from": "drive",
+                    "includesHeaders": true,
+                    "insertUnformatted": false,
+                    "mode": "select",
+                    "sheetId": "Error_Log",
+                    "spreadsheetId": "<SPREADSHEET_ID>",
+                    "useColumnHeaders": false,
+                    "valueInputOption": "USER_ENTERED",
+                    "values": {
+                      "0": "Engagement",
+                      "1": "55 Send weekly report",
+                      "2": "{{substring(error.message; 0; 300)}} | {{error.name}} | {{error.type}}",
+                      "3": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+                      "4": "Logged, run ended"
+                    }
+                  }
+                },
+                {
+                  "id": 552,
+                  "module": "builtin:Ignore",
+                  "version": 1,
+                  "parameters": {},
+                  "mapper": {}
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "scenario": {
+      "autoCommit": true,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "maxErrors": 3,
+      "roundtrips": 1,
+      "sequential": false
+    },
+    "version": 1
+  }
+}

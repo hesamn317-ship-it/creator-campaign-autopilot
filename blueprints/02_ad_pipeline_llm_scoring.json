@@ -1,0 +1,553 @@
+{
+  "name": "Creator Campaign - Ad Pipeline & LLM Scoring",
+  "flow": [
+    {
+      "id": 1,
+      "module": "google-sheets:filterRows",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+      },
+      "mapper": {
+        "dateTimeRenderOption": "FORMATTED_STRING",
+        "from": "drive",
+        "includesHeaders": true,
+        "sheetId": "Campaign",
+        "sortOrder": "asc",
+        "spreadsheetId": "<SPREADSHEET_ID>",
+        "tableFirstRow": "A1:CZ1",
+        "valueRenderOption": "FORMATTED_VALUE",
+        "limit": 1
+      }
+    },
+    {
+      "id": 2,
+      "module": "google-sheets:filterRows",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+      },
+      "mapper": {
+        "dateTimeRenderOption": "FORMATTED_STRING",
+        "from": "drive",
+        "includesHeaders": true,
+        "sheetId": "Templates",
+        "sortOrder": "asc",
+        "spreadsheetId": "<SPREADSHEET_ID>",
+        "tableFirstRow": "A1:CZ1",
+        "valueRenderOption": "FORMATTED_VALUE",
+        "limit": 1,
+        "filter": [
+          [
+            {
+              "a": "A",
+              "o": "text:equal",
+              "b": "feedback"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "module": "google-sheets:filterRows",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+      },
+      "mapper": {
+        "dateTimeRenderOption": "FORMATTED_STRING",
+        "from": "drive",
+        "includesHeaders": true,
+        "sheetId": "Posts_Feed",
+        "sortOrder": "asc",
+        "spreadsheetId": "<SPREADSHEET_ID>",
+        "tableFirstRow": "A1:CZ1",
+        "valueRenderOption": "FORMATTED_VALUE",
+        "limit": 3,
+        "filter": [
+          [
+            {
+              "a": "F",
+              "o": "text:notequal",
+              "b": "DONE"
+            }
+          ]
+        ]
+      },
+      "onerror": [
+        {
+          "id": 31,
+          "module": "google-sheets:addRow",
+          "version": 2,
+          "parameters": {
+            "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+          },
+          "mapper": {
+            "from": "drive",
+            "includesHeaders": true,
+            "insertUnformatted": false,
+            "mode": "select",
+            "sheetId": "Error_Log",
+            "spreadsheetId": "<SPREADSHEET_ID>",
+            "useColumnHeaders": false,
+            "valueInputOption": "USER_ENTERED",
+            "values": {
+              "0": "Ad Pipeline",
+              "1": "3 Read Posts_Feed",
+              "2": "{{substring(error.message; 0; 300)}}",
+              "3": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+              "4": "Logged, owner alerted, run ended"
+            }
+          }
+        },
+        {
+          "id": 32,
+          "module": "google-email:sendAnEmail",
+          "version": 4,
+          "parameters": {
+            "__IMTCONN__": "<GMAIL_CONNECTION>"
+          },
+          "mapper": {
+            "bodyType": "rawHtml",
+            "content": "<p>{{substring(error.message; 0; 300)}}</p>",
+            "subject": "[Creator Autopilot] Error in Ad Pipeline: 3 Read Posts_Feed",
+            "to": [
+              "owner@example.com"
+            ]
+          }
+        },
+        {
+          "id": 33,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {}
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "module": "datastore:ExistRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": "<DATA_STORE_ID>"
+      },
+      "mapper": {
+        "key": "post|{{3.`0`}}"
+      },
+      "filter": {
+        "name": "Post has a caption",
+        "conditions": [
+          [
+            {
+              "a": "{{length(3.`3`)}}",
+              "o": "number:greater",
+              "b": "0"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "module": "google-sheets:filterRows",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+      },
+      "mapper": {
+        "dateTimeRenderOption": "FORMATTED_STRING",
+        "from": "drive",
+        "includesHeaders": true,
+        "sheetId": "Creators",
+        "sortOrder": "asc",
+        "spreadsheetId": "<SPREADSHEET_ID>",
+        "tableFirstRow": "A1:CZ1",
+        "valueRenderOption": "FORMATTED_VALUE",
+        "limit": 1,
+        "filter": [
+          [
+            {
+              "a": "A",
+              "o": "text:equal",
+              "b": "{{3.`1`}}"
+            }
+          ]
+        ]
+      },
+      "filter": {
+        "name": "Post not scored yet",
+        "conditions": [
+          [
+            {
+              "a": "{{4.exist}}",
+              "o": "boolean:equal",
+              "b": "false"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "module": "ai-local-agent:RunLocalAIAgent",
+      "version": 0,
+      "parameters": {
+        "makeConnectionId": "<MAKE_AI_PROVIDER_CONNECTION>"
+      },
+      "tools": [],
+      "mapper": {
+        "defaultModel": "global.anthropic.claude-haiku-5-5",
+        "fallbackEnabled": false,
+        "files": [],
+        "message": "BRAND: {{1.`0`}}\nBRIEF: {{1.`1`}}\nREQUIRED HASHTAGS: {{1.`2`}}\nREQUIRED DISCLOSURE: {{1.`3`}}\nCREATOR: {{5.`1`}} ({{5.`2`}}, {{5.`3`}})\nPOST CAPTION:\n{{3.`3`}}",
+        "modelConfig": {
+          "aiCompactionEnabled": true,
+          "iterationsFromHistoryCount": "10",
+          "recursionLimit": "300",
+          "timeout": ""
+        },
+        "outputSchema": [
+          {
+            "name": "score",
+            "label": "score",
+            "help": "",
+            "required": true,
+            "type": "number"
+          },
+          {
+            "name": "brand_mention",
+            "label": "brand_mention",
+            "help": "",
+            "required": true,
+            "type": "boolean"
+          },
+          {
+            "name": "hashtags_ok",
+            "label": "hashtags_ok",
+            "help": "",
+            "required": true,
+            "type": "boolean"
+          },
+          {
+            "name": "disclosure_ok",
+            "label": "disclosure_ok",
+            "help": "",
+            "required": true,
+            "type": "boolean"
+          },
+          {
+            "name": "tone_ok",
+            "label": "tone_ok",
+            "help": "",
+            "required": true,
+            "type": "boolean"
+          },
+          {
+            "name": "issues",
+            "label": "issues",
+            "help": "",
+            "required": true,
+            "type": "text"
+          },
+          {
+            "name": "suggestion",
+            "label": "suggestion",
+            "help": "",
+            "required": true,
+            "type": "text"
+          }
+        ],
+        "outputType": "make-schema",
+        "promptCaching": "none",
+        "reasoningEffort": "low",
+        "systemPrompt": "You are a strict but fair brand-compliance reviewer for paid creator ads. Score the caption against the campaign brief out of 100: brand mention 25 points, ALL required hashtags 25 points (deduct proportionally for each missing one), required disclosure 25 points, tone and brief alignment 25 points (natural and practical, not scripted, reflects the benefits named in the brief). Judge only the caption text provided and never invent facts. score must be a number from 0 to 100. issues is one short sentence per problem separated by ' | ', or the word None if there are no problems. suggestion is one or two friendly, specific sentences telling the creator how to fix the post, written to the creator, with no greeting and no sign-off.",
+        "threadId": "",
+        "tokenLimit": "50"
+      },
+      "onerror": [
+        {
+          "id": 61,
+          "module": "google-sheets:addRow",
+          "version": 2,
+          "parameters": {
+            "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+          },
+          "mapper": {
+            "from": "drive",
+            "includesHeaders": true,
+            "insertUnformatted": false,
+            "mode": "select",
+            "sheetId": "Error_Log",
+            "spreadsheetId": "<SPREADSHEET_ID>",
+            "useColumnHeaders": false,
+            "valueInputOption": "USER_ENTERED",
+            "values": {
+              "0": "Ad Pipeline",
+              "1": "6 AI agent scoring",
+              "2": "{{substring(error.message; 0; 300)}}",
+              "3": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+              "4": "Logged, creator flagged for manual review, feed row left unprocessed"
+            }
+          }
+        },
+        {
+          "id": 62,
+          "module": "google-sheets:updateRow",
+          "version": 2,
+          "parameters": {
+            "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+          },
+          "mapper": {
+            "from": "drive",
+            "includesHeaders": true,
+            "mode": "select",
+            "rowNumber": "{{5.__ROW_NUMBER__}}",
+            "sheetId": "Creators",
+            "spreadsheetId": "<SPREADSHEET_ID>",
+            "useColumnHeaders": false,
+            "valueInputOption": "USER_ENTERED",
+            "values": {
+              "13": "scoring failed - manual review"
+            }
+          }
+        },
+        {
+          "id": 63,
+          "module": "google-email:sendAnEmail",
+          "version": 4,
+          "parameters": {
+            "__IMTCONN__": "<GMAIL_CONNECTION>"
+          },
+          "mapper": {
+            "bodyType": "rawHtml",
+            "content": "<p>Post {{3.`0`}} (creator {{5.`0`}}): {{substring(error.message; 0; 300)}}</p>",
+            "subject": "[Creator Autopilot] Error in Ad Pipeline: AI scoring",
+            "to": [
+              "owner@example.com"
+            ]
+          }
+        },
+        {
+          "id": 64,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {}
+        }
+      ],
+      "filter": {
+        "name": "Creator is not in a fix cycle (Scenario 3 re-scores those)",
+        "conditions": [
+          [
+            {
+              "a": "{{5.`5`}}",
+              "o": "text:notequal",
+              "b": "changes_requested"
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "scope": "roundtrip",
+        "variables": [
+          {
+            "name": "final_score",
+            "value": "{{if(contains(lower(3.`3`); lower(1.`3`)); max(0; min(100; round(ifempty(6.jsonResponse.score; 0)))); min(70; max(0; min(100; round(ifempty(6.jsonResponse.score; 0))))))}}"
+          },
+          {
+            "name": "valid",
+            "value": "{{if(ifempty(6.jsonResponse.score; -1) >= 0; if(ifempty(6.jsonResponse.score; 101) <= 100; \"true\"; \"false\"); \"false\")}}"
+          },
+          {
+            "name": "issues",
+            "value": "{{6.jsonResponse.issues}}{{if(contains(lower(3.`3`); lower(1.`3`)); \"\"; \" | Guard: required disclosure missing from caption, score capped at 70\")}}"
+          },
+          {
+            "name": "suggestion",
+            "value": "{{6.jsonResponse.suggestion}}"
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "scope": "roundtrip",
+        "variables": [
+          {
+            "name": "subject",
+            "value": "{{replace(replace(replace(2.`1`; \"[brand]\"; 1.`0`); \"[name]\"; 5.`1`); \"[ad_score]\"; 7.final_score)}}"
+          },
+          {
+            "name": "body",
+            "value": "{{replace(replace(replace(replace(replace(replace(replace(2.`2`; \"[name]\"; 5.`1`); \"[handle]\"; 5.`2`); \"[brand]\"; 1.`0`); \"[post_url]\"; 3.`2`); \"[ad_score]\"; 7.final_score); \"[issues]\"; 7.issues); \"[draft_feedback]\"; 7.suggestion)}}"
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "module": "google-sheets:updateRow",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+      },
+      "mapper": {
+        "from": "drive",
+        "includesHeaders": true,
+        "mode": "select",
+        "rowNumber": "{{5.__ROW_NUMBER__}}",
+        "sheetId": "Creators",
+        "spreadsheetId": "<SPREADSHEET_ID>",
+        "useColumnHeaders": false,
+        "valueInputOption": "USER_ENTERED",
+        "values": {
+          "5": "in_review",
+          "11": "{{3.`2`}}",
+          "12": "{{if(7.valid = \"true\"; 7.final_score; \"\")}}",
+          "13": "{{if(7.valid = \"true\"; \"pending approval\"; \"scoring failed - manual review\")}}",
+          "14": "{{7.issues}}",
+          "15": "{{8.body}}"
+        }
+      },
+      "onerror": [
+        {
+          "id": 91,
+          "module": "google-sheets:addRow",
+          "version": 2,
+          "parameters": {
+            "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+          },
+          "mapper": {
+            "from": "drive",
+            "includesHeaders": true,
+            "insertUnformatted": false,
+            "mode": "select",
+            "sheetId": "Error_Log",
+            "spreadsheetId": "<SPREADSHEET_ID>",
+            "useColumnHeaders": false,
+            "valueInputOption": "USER_ENTERED",
+            "values": {
+              "0": "Ad Pipeline",
+              "1": "9 Write score to Creators",
+              "2": "{{substring(error.message; 0; 300)}}",
+              "3": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+              "4": "Logged and owner alerted, post stays unprocessed so it retries next run"
+            }
+          }
+        },
+        {
+          "id": 92,
+          "module": "google-email:sendAnEmail",
+          "version": 4,
+          "parameters": {
+            "__IMTCONN__": "<GMAIL_CONNECTION>"
+          },
+          "mapper": {
+            "bodyType": "rawHtml",
+            "content": "<p>Post {{3.`0`}} (creator {{5.`0`}}): {{substring(error.message; 0; 300)}}</p>",
+            "subject": "[Creator Autopilot] Error in Ad Pipeline: write score",
+            "to": [
+              "owner@example.com"
+            ]
+          }
+        },
+        {
+          "id": 93,
+          "module": "builtin:Ignore",
+          "version": 1,
+          "parameters": {},
+          "mapper": {}
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "module": "google-sheets:addRow",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+      },
+      "mapper": {
+        "from": "drive",
+        "includesHeaders": true,
+        "insertUnformatted": false,
+        "mode": "select",
+        "sheetId": "Message_Log",
+        "spreadsheetId": "<SPREADSHEET_ID>",
+        "useColumnHeaders": false,
+        "valueInputOption": "USER_ENTERED",
+        "values": {
+          "0": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+          "1": "{{5.`0`}} ({{5.`1`}})",
+          "2": "feedback",
+          "3": "{{if(7.valid = \"true\"; \"DRAFT feedback created, not sent\"; \"INVALID LLM output, flagged for manual review\")}}. Score {{7.final_score}}/100. Post {{3.`0`}}"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "module": "datastore:AddRecord",
+      "version": 1,
+      "parameters": {
+        "datastore": "<DATA_STORE_ID>"
+      },
+      "mapper": {
+        "key": "post|{{3.`0`}}",
+        "overwrite": true,
+        "data": {
+          "creator_id": "{{5.`0`}}",
+          "record_type": "post_dedup",
+          "score": "{{7.final_score}}",
+          "updated_at": "{{formatDate(now; \"YYYY-MM-DD HH:mm:ss\")}}",
+          "key": "post|{{3.`0`}}"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "module": "google-sheets:updateRow",
+      "version": 2,
+      "parameters": {
+        "__IMTCONN__": "<GOOGLE_SHEETS_CONNECTION>"
+      },
+      "mapper": {
+        "from": "drive",
+        "includesHeaders": true,
+        "mode": "select",
+        "rowNumber": "{{3.__ROW_NUMBER__}}",
+        "sheetId": "Posts_Feed",
+        "spreadsheetId": "<SPREADSHEET_ID>",
+        "useColumnHeaders": false,
+        "valueInputOption": "USER_ENTERED",
+        "values": {
+          "5": "DONE"
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "scenario": {
+      "autoCommit": true,
+      "confidential": false,
+      "dataloss": false,
+      "dlq": false,
+      "maxErrors": 3,
+      "roundtrips": 1,
+      "sequential": false
+    },
+    "version": 1
+  }
+}
