@@ -1,17 +1,17 @@
 # Creator Campaign Autopilot
 
-An end to end, 24/7 automation system that manages creator marketing campaigns from initial invitation through AI assisted ad review, human approval, revision tracking, and executive reporting. Orchestrated with **Make.com** and a centralized **Google Sheets CRM**.
+A 24/7 automation system that runs creator marketing campaigns from initial invite to approved ad, using Make.com and a Google Sheet as the CRM.
 
-The repository ships with a sanitized reference dataset (**LumaDesk**, 20 sample creators) and a built in `dry_run` safety switch so teams can validate the full workflow without sending external emails or mutating creator records.
+The repo includes a sample dataset (LumaDesk, 20 sample creators) and a `dry_run` switch so you can test the full workflow without emailing anyone or changing creator rows.
 
-> **Demo walkthrough:** Link to be added
+> Demo video: Link to be added
 
-## Operational Impact
+## What it does
 
-* **Automated Creator Follow Up:** Sends timed reminders (5 days and 2 days prior to deadline), flags missed deadlines, and alerts the campaign owner when a creator replies.
-* **AI Assisted Content QA:** Evaluates every new post against the campaign brief (brand mention, required hashtags, `#ad` disclosure, and tone), logs scores and compliance issues to the CRM, and drafts revision feedback. It never sends unapproved feedback externally.
-* **Human in the Loop Approval:** Outbound feedback requires explicit approval via a single CRM status update (`feedback_status = approved`). Subsequent posts are automatically re-scored to close the revision loop as approved or requiring further edits.
-* **Continuous Reporting & Alerts:** Maintains a Looker ready `Dashboard` tab, fires milestone and behind target alerts, and delivers a weekly summary email.
+* **Keeps creators moving:** Sends reminders 5 days and 2 days before the deadline, flags missed deadlines, and alerts the campaign owner when a creator replies.
+* **Reviews ads with AI:** Scores each new post against the campaign brief (brand mention, hashtags, `#ad` disclosure, tone), logs the score and issues in the Sheet, and drafts feedback. It never sends feedback on its own.
+* **Keeps a human in the loop:** Feedback is only sent after the owner marks `feedback_status` as `approved`. When the creator posts again, the new post is re scored and marked approved or needing changes.
+* **Reports progress:** Updates a `Dashboard` tab, sends milestone and behind target alerts, and emails a weekly summary.
 
 ## Architecture
 
@@ -26,11 +26,11 @@ flowchart LR
     EL[Error_Log]
     D[Dashboard]
   end
-  DS[(Make Data Store: dedup & state flags)]
+  DS[(Make Data Store: dedup and state flags)]
 
-  S1[1. ENGAGEMENT<br/>reminders, reply & missed deadline alerts, weekly report]
+  S1[1. ENGAGEMENT<br/>reminders, reply and missed deadline alerts, weekly report]
   S2[2. AD PIPELINE<br/>detect post, AI score, draft feedback]
-  S3[3. APPROVAL & REPORTING<br/>send approved feedback, track fix, dashboard, alerts]
+  S3[3. APPROVAL AND REPORTING<br/>send approved feedback, track fix, dashboard, alerts]
 
   C --> S1
   T --> S1
@@ -41,8 +41,8 @@ flowchart LR
   T --> S2
   S2 -->|score, issues, draft, pending approval| C
   S2 <--> DS
-  C -->|campaign owner sets feedback_status to approved| S3
-  PF -->|revised post| S3
+  C -->|owner sets feedback_status to approved| S3
+  PF -->|fixed post| S3
   S3 -->|re score, close loop| C
   S3 --> D
   S3 <--> DS
