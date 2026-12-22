@@ -1,51 +1,66 @@
 # SCALING.md
 
-Two questions: how would this change on a paid Make plan, and how would the AI step run on a local model instead of Make's built-in agent.
+Production scaling blueprint for Creator Campaign Autopilot. This document covers two architectural decisions for live business environments: decoupling the consolidated workflows into independent, event driven services for 24/7 operation, and evaluating self hosted LLM inference against managed cloud APIs.
 
-## 1. Splitting into separate scenarios on a paid plan
+## 1. Decoupling Into Independent Production Services
 
-The Free plan allows two active scenarios and a 15 minute minimum interval, so the project packs several jobs into three scenarios and uses routers, filters and a `run_mode` switch to keep them apart. With a paid plan those workarounds go away and each job becomes its own scenario.
+The baseline deployment consolidates multiple operational jobs into three scenarios coordinated by routers, filters, and a `run_mode` switch. In a production environment with higher creator volume and strict SLAs, each job should run as an independent scenario with its own schedule, execution history, and error budget.
 
-| Today (Free plan) | On a paid plan | Why it is better |
+| Consolidated Baseline | Decoupled Production Service | Operational Advantage |
 |---|---|---|
-| Scenario 1, branch (a) reminders | **Reminders**, scheduled daily | Own schedule and history |
-| Scenario 1, branch (b) missed deadline and replies | **Alerts**, scheduled every 15 minutes, with a webhook for real replies instead of the typed `reply_received` cell | Replies are noticed in minutes, not on the next daily run |
-| Scenario 1, branch (c) weekly report, gated by `report_day` | **Weekly report**, scheduled weekly | The weekday filter and the 20 creator read on other days disappear |
-| Scenario 2 ad pipeline, reads `Posts_Feed` | **Ad pipeline**, started by an Apify webhook when a scrape finishes (or a scheduled Apify run), then the same scoring flow | Real posts instead of the simulated feed, and no polling cost when nothing is new |
-| Scenario 3, branch (a1) send approved feedback | **Approval sender**, started by a change to `feedback_status`, or by a Telegram or Slack approve button | Approval is sent in seconds and the owner never opens Make |
-| Scenario 3, branch (a2) track the fix | **Fix tracker**, hourly | Runs independently of approvals |
-| Scenario 3, branch (b) dashboard | **Dashboard**, hourly | Always fresh for Looker Studio |
-| Scenario 3, branch (c) alerts | **Milestones and behind-target**, daily | Cheap and isolated |
+| Scenario 1, branch (a) reminders | **Reminders** (scheduled daily) | Dedicated schedule and isolated run history |
+| Scenario 1, branch (b) missed deadline and replies | **Alerts** (scheduled every 15 minutes, plus inbound reply webhook) | Replies surface in minutes instead of waiting for a daily cycle |
+| Scenario 1, branch (c) weekly report gated by `report_day` | **Weekly Report** (scheduled weekly) | Eliminates weekday gate checks and unnecessary creator reads on non report days |
+| Scenario 2 ad pipeline reading `Posts_Feed` | **Ad Pipeline** (triggered by Apify webhook on scrape completion) | Processes live posts immediately with zero idle polling cost |
+| Scenario 3, branch (a1) send approved feedback | **Approval Sender** (triggered by `feedback_status` change, or Slack/Telegram approval action) | Dispatches approved feedback within seconds without manual runs in Make |
+| Scenario 3, branch (a2) track revision | **Fix Tracker** (scheduled hourly) | Decouples revision verification from approval dispatch |
+| Scenario 3, branch (b) dashboard | **Dashboard** (scheduled hourly) | Keeps reporting views continuously fresh for Looker Studio |
+| Scenario 3, branch (c) alerts | **Milestones & Behind Target** (scheduled daily) | Lightweight, isolated daily status monitoring |
 
-What this removes: the `run_mode` and `report_day` settings, the manual "Run once" for approvals, and the need to keep one scenario inactive. Each scenario gets its own error budget and execution history, so one failing job no longer hides in a shared log.
+Decoupling removes the `run_mode` and `report_day` control switches and eliminates manual trigger steps for approvals. Faults in one job no longer obscure execution logs or delay unrelated workflows.
 
-What I would also change at scale, regardless of plan:
-- **Credits.** Every scheduled run costs at least the reads at the top. The Ad Pipeline costs 3 credits when idle, so a 15 minute schedule is about 288 credits a day. Trigger by event (webhook) rather than by polling.
-- **Sheet API limits.** Google Sheets limits writes per minute per user. For hundreds of creators, batch writes or move the CRM to a database.
-- **Data Store size.** The Free plan data store is 1 MB. Dedup keys are small, but they accumulate: prune keys for finished campaigns.
-- **More than one campaign.** Add a `campaign_id` column to every tab and prefix the Data Store keys with it.
-- **Error text.** The `Error_Log` error column is blank for handled errors in this build; on a larger system I would capture the error text properly or send errors to a monitoring tool.
+### Infrastructure Scaling Considerations
 
-## 2. Swapping the LLM step for a local Ollama model
+* **Event Driven Ingestion:** Polling triggers consume operations even when no new records exist (for example, an idle Ad Pipeline check consumes 3 operations, totaling roughly 288 daily operations on a 15 minute schedule). Moving ingestion and replies to webhooks removes idle overhead.
+* **CRM Write Throughput:** Google Sheets enforces per minute write limits per user. When managing hundreds of active creators, batch updates or migrate the CRM layer to a relational database.
+* **Data Store Retention:** Deduplication keys are small individually but accumulate across campaigns. Implement a retention job to prune keys for completed campaigns.
+* **Multi Campaign Isolation:** Add a `campaign_id` column across all CRM tabs and prefix every Data Store deduplication key with `campaign_id` to prevent cross campaign collisions.
+* **Observability and Error Capture:** Capture full runtime error strings inside `Error_Log` or route failure payloads to a centralized monitoring tool so incidents can be triaged without inspecting individual execution histories.
 
-Today the scoring step is Make's built-in AI agent module with a fixed JSON output structure, used in Scenario 2 (module 6) and Scenario 3 (module 32). The same step can call a model on your own machine through an HTTP request. The rest of the scenario does not change, because it only reads five values from the result: `score`, `issues`, `suggestion` and the three check flags.
+## 2. LLM Infrastructure: Self Hosted Model vs. Managed Cloud API
 
-### Pieces you need
+The scoring step currently runs inside Make's AI agent module (Scenario 2 module 6 and Scenario 3 module 32) using a strict JSON output schema. Because downstream steps depend only on `score`, `issues`, `suggestion`, and the compliance check flags, the inference backend can be swapped without modifying business logic.
 
-1. **Ollama running locally** with a model that follows JSON instructions well, for example an 8B instruct model. Pull it with `ollama pull <model>`.
-2. **A tunnel** so Make's cloud can reach your machine: for example a Cloudflare Tunnel or ngrok pointing at `http://localhost:11434`. Put an access token in front of it (a header check at the tunnel or a small reverse proxy). Without that, anyone with the URL can use your model.
-3. **An HTTP "Make a request" module** replacing the AI agent module.
+### Technical and Commercial Trade Offs
 
-### The HTTP module
+| Dimension | Self Hosted Model (Ollama) | Managed Cloud API / Built In Agent |
+|---|---|---|
+| **Reliability & Uptime** | Depends on host availability, power, and tunnel health | Managed 24/7 availability with provider SLAs |
+| **Latency & Throughput** | Slower inference on modest hardware; requires higher HTTP timeouts | Lower latency and higher concurrent throughput |
+| **Data Privacy & Compliance** | Post captions remain inside internal infrastructure, though the exposed tunnel must be secured | Prompts and captions leave the organization boundary and are governed by vendor terms |
+| **Maintenance Overhead** | Team manages model pulls, hardware, reverse proxy/tunnel, and access tokens | Zero infrastructure maintenance beyond API credential management |
+| **Output Consistency** | Smaller local models are less consistent on strict JSON and nuanced scoring | Stronger instruction following and scoring consistency |
 
-- URL: `https://<your-tunnel-host>/api/chat`
-- Method: POST
-- Headers: `Content-Type: application/json` and your access token header
-- Body type: Raw, JSON
-- Parse response: yes
-- Timeout: raise it above the default, because local models can take longer than the default wait (Make allows up to 300 seconds; the Free plan stops a scenario run at 5 minutes in total)
+Choose a **managed cloud API** when low latency, minimal ops maintenance, and 24/7 availability are top priorities. Choose a **self hosted model** when strict data residency requirements prohibit sending campaign content to third party LLM vendors and internal infrastructure can be maintained continuously.
 
-Request body (the `format` field makes Ollama return JSON that matches the structure):
+### Self Hosted Integration Pattern (Ollama)
+
+#### Required Components
+
+1. **Inference Host:** A dedicated host or internal server running Ollama with an instruction tuned model reliable at structured JSON output (for example, an 8B instruct model pulled via `ollama pull <model>`).
+2. **Secured Tunnel:** A reverse proxy or tunnel (such as Cloudflare Tunnel or ngrok) forwarding HTTPS traffic to `http://localhost:11434`. Enforce an access token header check at the proxy or tunnel edge so the endpoint is never publicly open.
+3. **HTTP Request Module:** Replace the AI agent module with Make's HTTP "Make a request" module.
+
+#### HTTP Module Configuration
+
+* **URL:** `https://<your-tunnel-host>/api/chat`
+* **Method:** `POST`
+* **Headers:** `Content-Type: application/json` plus your proxy access token header
+* **Body type:** Raw, JSON
+* **Parse response:** Yes
+* **Timeout:** Raise above default to accommodate local inference times (Make supports up to 300 seconds)
+
+Request payload (the `format` schema enforces structured JSON output):
 
 ```json
 {
@@ -66,17 +81,7 @@ Request body (the `format` field makes Ollama return JSON that matches the struc
     "required": ["score", "brand_mention", "hashtags_ok", "disclosure_ok", "tone_ok", "issues", "suggestion"]
   },
   "messages": [
-    { "role": "system", "content": "<the same scoring instructions used today>" },
+    { "role": "system", "content": "<existing scoring instructions>" },
     { "role": "user", "content": "BRAND: ...\nBRIEF: ...\nREQUIRED HASHTAGS: ...\nREQUIRED DISCLOSURE: ...\nPOST CAPTION:\n..." }
   ]
 }
-```
-
-The reply carries the answer as a JSON string in `message.content`. Add one "Parse JSON" step after the HTTP module, then point the existing validation (`final_score`, `valid`, `issues`, `suggestion`) at the parsed fields instead of `jsonResponse`. Everything downstream, including the cap at 70 when the disclosure is missing and the "scoring failed, manual review" path, keeps working.
-
-### Things to watch
-
-- **Availability.** The laptop and the tunnel must be on. The existing error route handles an unreachable model the same way as any AI failure: it logs, alerts, flags the creator for manual review and retries on the next run.
-- **Latency and quality.** A small local model is slower and less consistent than a hosted one. Keep the temperature at 0, keep the validity check, and compare a few scores against the hosted model before trusting it.
-- **Privacy.** A local model keeps captions on your machine, but the tunnel is an internet-facing door, so protect it.
-- **Hosted alternative through HTTP.** The same HTTP module can call any hosted API that offers a free tier. Free tiers and their limits change, so check the provider's current terms before relying on one.
