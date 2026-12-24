@@ -1,6 +1,6 @@
 # Creator Campaign Autopilot
 
-A small, reliable automation system that runs a creator marketing campaign from invitation to approved ad, built entirely on the **Make.com Free plan** with Google Sheets as the CRM. It is a proof of concept for an AI Operations Intern role in creator campaign management.
+A small, reliable automation system that runs a creator marketing campaign from invitation to approved ad, built entirely on the **Make.com** with Google Sheets as the CRM. It is a proof of concept for an AI Operations Intern role in creator campaign management.
 
 One fictional brand (LumaDesk), 20 fictional creators, three Make scenarios, one Google Sheet. Everything is fake data, and the system never emails anyone except my own test inbox.
 
