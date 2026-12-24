@@ -5,6 +5,7 @@ A 24/7 automation system that runs creator marketing campaigns from initial invi
 The repo includes a sample dataset (LumaDesk, 20 sample creators) and a `dry_run` switch so you can test the full workflow without emailing anyone or changing creator rows.
 
 > Demo video: Link to be added
+> Sample CRM Sheet (view only): <[paste the link here](https://docs.google.com/spreadsheets/d/1i2iW3PdxbtjiopoP-lzPWcoCfIgKlshIcU3S9ei1sBs/edit?usp=sharing)>
 
 ## What it does
 
